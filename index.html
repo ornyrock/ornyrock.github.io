@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ornyrock</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ornyrock">
+<meta name="theme-color" content="#09090B">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+html,body{margin:0;height:100%;background:#09090B;color:#F2F3F5;font-family:system-ui,-apple-system,sans-serif}
+#c{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;box-sizing:border-box}
+#c img{width:96px;height:96px;border-radius:22px}
+#c p{margin:0;color:#A3A6AE;font-size:15px}
+#c button{display:none;background:#E1251B;color:#fff;border:0;border-radius:3px;padding:14px 22px;font-size:16px;font-weight:700}
+</style>
+</head>
+<body>
+<div id="c"><img src="icon-192.png" alt=""><p id="m">Carico l'app…</p><button id="r" onclick="location.reload()">Riprova</button></div>
+<script>
+/* Ornyrock Magazzino: questa pagina dà all'app l'icona e il nome nella schermata Home e la apre senza il banner di Google.
+   L'app vera (Index.html) e i dati restano nell'Apps Script del foglio "Ornyrock App": qui non c'è niente da modificare
+   quando si pubblica una nuova versione dell'app. */
+var API = "https://script.google.com/macros/s/AKfycbwP60My-3AUAdwh_yh6-6zisBdO9E-80g4GKJB8v7WXXKaSaeV283yOMnfaBxZfly-lKQ/exec";
+var TESTA = "<title>Ornyrock</title>\n<meta name=\"robots\" content=\"noindex, nofollow\">\n<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">\n<meta name=\"mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">\n<meta name=\"apple-mobile-web-app-title\" content=\"Ornyrock\">\n<meta name=\"theme-color\" content=\"#09090B\">\n<link rel=\"apple-touch-icon\" href=\"apple-touch-icon.png\">\n<link rel=\"icon\" type=\"image/png\" href=\"icon-192.png\">\n<link rel=\"manifest\" href=\"manifest.webmanifest\">\n" + '<style>#app>.wrap:first-child{padding-top:calc(16px + env(safe-area-inset-top))}</style>\n';
+function ponte() {
+  var API = "https://script.google.com/macros/s/AKfycbwP60My-3AUAdwh_yh6-6zisBdO9E-80g4GKJB8v7WXXKaSaeV283yOMnfaBxZfly-lKQ/exec";
+  function chiama(fn, args, ok, ko) {
+    fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (j) { if (j.ok) { if (ok) ok(j.data); } else if (ko) ko(new Error(j.error || 'Errore')); })
+      .catch(function () { if (ko) ko(new Error('Connessione non riuscita: controlla internet e riprova')); });
+  }
+  function run(ok, ko) {
+    return new Proxy({}, { get: function (_, k) {
+      if (k === 'withSuccessHandler') return function (f) { return run(f, ko); };
+      if (k === 'withFailureHandler') return function (f) { return run(ok, f); };
+      return function () { chiama(String(k), Array.prototype.slice.call(arguments), ok, ko); };
+    } });
+  }
+  window.google = { script: { run: run(null, null) } };
+}
+function errore(t) { document.getElementById('m').textContent = t; document.getElementById('r').style.display = 'block'; }
+function apri(h) {
+  var a = h.indexOf('<meta charset="utf-8">');
+  var b = h.indexOf('<script>');
+  if (a < 0 || b < 0) return false;
+  a += '<meta charset="utf-8">'.length;
+  h = h.slice(0, a) + '\n' + TESTA + h.slice(a, b) + '<script>(' + ponte.toString() + ')();<\/script>\n' + h.slice(b);
+  document.open(); document.write(h); document.close();
+  return true;
+}
+fetch(API + '?pagina=app', { cache: 'no-store' })
+  .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+  .then(function (h) {
+    try { localStorage.setItem('orny-pagina', h); } catch (e) {}
+    if (!apri(h)) errore('La pagina dell\'app non è valida. Riprova tra poco.');
+  })
+  .catch(function () {
+    var h = null;
+    try { h = localStorage.getItem('orny-pagina'); } catch (e) {}
+    if (!h || !apri(h)) errore('Non riesco a collegarmi. Controlla internet e riprova.');
+  });
+</script>
+</body>
+</html>
